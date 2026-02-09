@@ -1,0 +1,35 @@
+# Example Terraform variables file
+# Copy to terraform.tfvars and fill in your values
+
+# DigitalOcean API token (required)
+do_token = "dop_v1_your_token_here"
+
+# Region for resources
+region = "nyc1"
+
+# Environment
+environment = "production"
+
+# Project name
+project_name = "todo-app"
+
+# Domain for the application
+domain = "todo.example.com"
+
+# Kubernetes configuration
+kubernetes_version = "1.29.1-do.0"
+node_pool_size     = "s-2vcpu-4gb"
+node_pool_min      = 2
+node_pool_max      = 5
+
+# Database configuration
+database_size       = "db-s-1vcpu-1gb"
+database_version    = "16"
+database_node_count = 1
+
+# Application secrets (required)
+jwt_secret     = "your-secure-jwt-secret-here"
+openai_api_key = "sk-proj-your-openai-key-here"
+
+# Tags for resources
+tags = ["todo-app", "managed-by-terraform", "production"]

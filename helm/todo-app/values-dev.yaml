@@ -1,0 +1,31 @@
+# Development environment overrides
+global:
+  domain: todo.local
+
+frontend:
+  replicaCount: 1
+  image:
+    pullPolicy: Never  # Use locally built images
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+
+backend:
+  replicaCount: 1
+  image:
+    pullPolicy: Never
+  env:
+    DEBUG: "true"
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"
+
+postgresql:
+  persistence:
+    size: 1Gi
+  resources:
+    requests:
+      memory: "128Mi"
+      cpu: "100m"

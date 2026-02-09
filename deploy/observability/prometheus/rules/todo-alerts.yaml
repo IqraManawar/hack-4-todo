@@ -1,0 +1,136 @@
+# Custom Prometheus alert rules for Todo App
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: todo-app-alerts
+  namespace: observability
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: todo-app.rules
+      rules:
+        # High error rate alert
+        - alert: TodoAppHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{namespace="todo-app",status=~"5.."}[5m]))
+            / sum(rate(http_requests_total{namespace="todo-app"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+            service: todo-app
+          annotations:
+            summary: "High error rate in Todo App"
+            description: "Error rate is {{ $value | humanizePercentage }} (threshold: 5%)"
+
+        # High latency alert
+        - alert: TodoAppHighLatency
+          expr: |
+            histogram_quantile(0.99,
+              sum(rate(http_request_duration_seconds_bucket{namespace="todo-app"}[5m])) by (le)
+            ) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+            service: todo-app
+          annotations:
+            summary: "High latency in Todo App"
+            description: "99th percentile latency is {{ $value | humanizeDuration }} (threshold: 500ms)"
+
+        # Pod restart alert
+        - alert: TodoAppPodRestarting
+          expr: |
+            increase(kube_pod_container_status_restarts_total{namespace="todo-app"}[1h]) > 3
+          for: 5m
+          labels:
+            severity: warning
+            service: todo-app
+          annotations:
+            summary: "Pod {{ $labels.pod }} is restarting frequently"
+            description: "Pod {{ $labels.pod }} has restarted {{ $value }} times in the last hour"
+
+        # Database connection issues
+        - alert: TodoAppDatabaseConnectionFailed
+          expr: |
+            todo_app_database_connection_errors_total > 0
+          for: 1m
+          labels:
+            severity: critical
+            service: todo-app
+          annotations:
+            summary: "Database connection errors detected"
+            description: "Todo App is experiencing database connection issues"
+
+        # High memory usage
+        - alert: TodoAppHighMemoryUsage
+          expr: |
+            container_memory_working_set_bytes{namespace="todo-app",container!=""}
+            / container_spec_memory_limit_bytes{namespace="todo-app",container!=""} > 0.9
+          for: 5m
+          labels:
+            severity: warning
+            service: todo-app
+          annotations:
+            summary: "High memory usage in {{ $labels.pod }}"
+            description: "Memory usage is at {{ $value | humanizePercentage }}"
+
+        # NATS connection issues
+        - alert: NATSConnectionDown
+          expr: |
+            nats_connz_connections == 0
+          for: 1m
+          labels:
+            severity: critical
+            service: nats
+          annotations:
+            summary: "NATS has no active connections"
+            description: "NATS messaging system has no connected clients"
+
+        # NATS slow consumers
+        - alert: NATSSlowConsumer
+          expr: |
+            increase(nats_core_slow_consumer_count[5m]) > 0
+          for: 5m
+          labels:
+            severity: warning
+            service: nats
+          annotations:
+            summary: "NATS slow consumers detected"
+            description: "{{ $value }} slow consumers detected in the last 5 minutes"
+
+    - name: todo-app.slo
+      rules:
+        # SLO: 99.9% availability
+        - record: todo_app:availability:rate5m
+          expr: |
+            sum(rate(http_requests_total{namespace="todo-app",status!~"5.."}[5m]))
+            / sum(rate(http_requests_total{namespace="todo-app"}[5m]))
+
+        - alert: TodoAppSLOBreach
+          expr: |
+            todo_app:availability:rate5m < 0.999
+          for: 10m
+          labels:
+            severity: critical
+            service: todo-app
+          annotations:
+            summary: "Todo App SLO breach"
+            description: "Availability is {{ $value | humanizePercentage }} (SLO: 99.9%)"
+
+        # Error budget burn rate
+        - record: todo_app:error_budget_burn_rate:1h
+          expr: |
+            sum(rate(http_requests_total{namespace="todo-app",status=~"5.."}[1h]))
+            / sum(rate(http_requests_total{namespace="todo-app"}[1h]))
+            / 0.001  # 0.1% error budget
+
+        - alert: TodoAppErrorBudgetBurning
+          expr: |
+            todo_app:error_budget_burn_rate:1h > 2
+          for: 5m
+          labels:
+            severity: warning
+            service: todo-app
+          annotations:
+            summary: "Error budget burning too fast"
+            description: "Error budget burn rate is {{ $value }}x normal"

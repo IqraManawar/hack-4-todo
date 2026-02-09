@@ -1,0 +1,101 @@
+{{- if .Values.nats.enabled }}
+# Note: For production, consider using the official NATS Helm chart instead:
+# helm repo add nats https://nats-io.github.io/k8s/helm/charts/
+# helm install nats nats/nats -f deploy/messaging/nats/values.yaml
+#
+# This is a simple single-node NATS deployment for development/testing
+
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: nats
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: nats
+spec:
+  serviceName: nats
+  replicas: {{ .Values.nats.replicaCount | default 1 }}
+  selector:
+    matchLabels:
+      app: nats
+  template:
+    metadata:
+      labels:
+        app: nats
+    spec:
+      {{- if .Values.securityContext }}
+      securityContext:
+        {{- toYaml .Values.securityContext | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: nats
+          image: nats:2.10-alpine
+          imagePullPolicy: IfNotPresent
+          args:
+            - "-js"
+            - "-sd"
+            - "/data"
+            - "-m"
+            - "8222"
+          ports:
+            - containerPort: 4222
+              name: client
+            - containerPort: 8222
+              name: monitor
+            - containerPort: 6222
+              name: cluster
+          {{- if .Values.nats.jetstream.enabled }}
+          volumeMounts:
+            - name: nats-data
+              mountPath: /data
+          {{- end }}
+          resources:
+            {{- toYaml .Values.nats.resources | nindent 12 }}
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8222
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8222
+            initialDelaySeconds: 5
+            periodSeconds: 10
+  {{- if and .Values.nats.jetstream.enabled .Values.nats.jetstream.fileStore.enabled }}
+  volumeClaimTemplates:
+    - metadata:
+        name: nats-data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- if .Values.nats.jetstream.fileStore.storageClassName }}
+        storageClassName: {{ .Values.nats.jetstream.fileStore.storageClassName }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.nats.jetstream.fileStore.size | default "10Gi" }}
+  {{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nats
+  namespace: {{ .Values.global.namespace }}
+  labels:
+    app: nats
+spec:
+  selector:
+    app: nats
+  ports:
+    - port: 4222
+      name: client
+      targetPort: 4222
+    - port: 8222
+      name: monitor
+      targetPort: 8222
+    - port: 6222
+      name: cluster
+      targetPort: 6222
+  clusterIP: None
+{{- end }}

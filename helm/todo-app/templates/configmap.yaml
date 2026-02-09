@@ -1,0 +1,47 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: {{ .Values.global.namespace }}
+data:
+  # JWT Configuration
+  JWT_ALGORITHM: {{ .Values.backend.env.JWT_ALGORITHM | quote }}
+  JWT_EXPIRATION_HOURS: {{ .Values.backend.env.JWT_EXPIRATION_HOURS | quote }}
+
+  # Application URLs
+  FRONTEND_URL: "https://{{ .Values.global.domain }}"
+
+  # Debug mode
+  DEBUG: {{ .Values.backend.env.DEBUG | quote }}
+
+  # OpenAI Configuration
+  OPENAI_MODEL: {{ .Values.backend.env.OPENAI_MODEL | quote }}
+  MAX_CONVERSATION_MESSAGES: {{ .Values.backend.env.MAX_CONVERSATION_MESSAGES | quote }}
+
+  # Event-Driven Architecture
+  EVENTS_ENABLED: {{ .Values.backend.env.EVENTS_ENABLED | default "false" | quote }}
+
+  # Observability
+  PROMETHEUS_ENABLED: {{ .Values.backend.env.PROMETHEUS_ENABLED | default "false" | quote }}
+  JAEGER_ENABLED: {{ .Values.backend.env.JAEGER_ENABLED | default "false" | quote }}
+  LOG_LEVEL: {{ .Values.backend.env.LOG_LEVEL | default "INFO" | quote }}
+  LOG_FORMAT: {{ .Values.backend.env.LOG_FORMAT | default "json" | quote }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frontend-config
+  namespace: {{ .Values.global.namespace }}
+data:
+  NEXT_PUBLIC_API_URL: "https://{{ .Values.global.domain }}/api"
+  NODE_ENV: {{ .Values.frontend.env.NODE_ENV | default "production" | quote }}
+{{- if .Values.postgresql.enabled }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: {{ .Values.global.namespace }}
+data:
+  POSTGRES_DB: {{ .Values.postgresql.env.POSTGRES_DB | quote }}
+{{- end }}

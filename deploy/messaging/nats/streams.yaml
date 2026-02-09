@@ -1,0 +1,105 @@
+# NATS JetStream Streams and Consumers configuration
+# Apply after NATS is deployed using nats CLI
+
+# Stream: todo-events
+# Stores all todo-related events
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nats-stream-config
+  namespace: todo-app
+data:
+  create-streams.sh: |
+    #!/bin/sh
+    set -e
+
+    echo "Waiting for NATS to be ready..."
+    until nats server check connection --server nats://nats:4222 2>/dev/null; do
+      echo "NATS not ready, waiting..."
+      sleep 5
+    done
+
+    echo "Creating streams and consumers..."
+
+    # Create todo-events stream
+    nats stream add todo-events \
+      --subjects "todo.>" \
+      --retention limits \
+      --max-msgs -1 \
+      --max-bytes 1073741824 \
+      --max-age 168h \
+      --max-msg-size 65536 \
+      --storage file \
+      --replicas 3 \
+      --discard old \
+      --dupe-window 2m \
+      --no-allow-rollup \
+      --server nats://nats:4222 \
+      --force || echo "Stream may already exist"
+
+    # Create user-events stream
+    nats stream add user-events \
+      --subjects "user.>" \
+      --retention limits \
+      --max-msgs -1 \
+      --max-bytes 536870912 \
+      --max-age 720h \
+      --max-msg-size 65536 \
+      --storage file \
+      --replicas 3 \
+      --discard old \
+      --dupe-window 2m \
+      --server nats://nats:4222 \
+      --force || echo "Stream may already exist"
+
+    # Create notification consumer for todo-events
+    nats consumer add todo-events notifications \
+      --ack explicit \
+      --deliver all \
+      --replay instant \
+      --max-deliver 5 \
+      --max-pending 100 \
+      --wait 30s \
+      --filter "" \
+      --server nats://nats:4222 \
+      --force || echo "Consumer may already exist"
+
+    # Create analytics consumer for todo-events
+    nats consumer add todo-events analytics \
+      --ack explicit \
+      --deliver all \
+      --replay instant \
+      --max-deliver 3 \
+      --max-pending 1000 \
+      --wait 60s \
+      --filter "" \
+      --server nats://nats:4222 \
+      --force || echo "Consumer may already exist"
+
+    echo "Streams and consumers created successfully!"
+    nats stream list --server nats://nats:4222
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: nats-stream-setup
+  namespace: todo-app
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      containers:
+        - name: nats-box
+          image: natsio/nats-box:0.14.1
+          command: ["/bin/sh"]
+          args: ["/scripts/create-streams.sh"]
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+      restartPolicy: OnFailure
+      volumes:
+        - name: scripts
+          configMap:
+            name: nats-stream-config
+            defaultMode: 0755

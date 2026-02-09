@@ -1,0 +1,22 @@
+{{- if and .Values.backend.enabled .Values.observability.prometheus.enabled .Values.observability.prometheus.serviceMonitor.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: backend-metrics
+  namespace: {{ .Values.observability.prometheus.serviceMonitor.namespace | default .Values.global.namespace }}
+  labels:
+    app: backend
+    release: prometheus
+spec:
+  selector:
+    matchLabels:
+      app: backend
+  namespaceSelector:
+    matchNames:
+      - {{ .Values.global.namespace }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ .Values.observability.prometheus.serviceMonitor.interval | default "30s" }}
+      scrapeTimeout: 10s
+{{- end }}

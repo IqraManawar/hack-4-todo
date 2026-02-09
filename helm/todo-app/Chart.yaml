@@ -1,0 +1,25 @@
+apiVersion: v2
+name: todo-app
+description: A Helm chart for Todo Application - Cloud-Native with Event-Driven Architecture
+type: application
+version: 5.0.0
+appVersion: "5.0.0"
+keywords:
+  - todo
+  - fastapi
+  - nextjs
+  - ai
+  - chatbot
+  - cloud-native
+  - kubernetes
+  - nats
+  - prometheus
+  - jaeger
+maintainers:
+  - name: Hackathon Team
+    email: team@example.com
+sources:
+  - https://github.com/yourusername/todo-app
+annotations:
+  artifacthub.io/category: productivity
+  artifacthub.io/license: MIT

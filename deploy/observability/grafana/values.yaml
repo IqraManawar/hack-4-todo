@@ -1,0 +1,129 @@
+# Grafana Helm values for Todo App
+
+# Replica count
+replicas: 1
+
+# Admin credentials
+adminUser: admin
+# adminPassword will be set via secret
+
+# Persistence
+persistence:
+  enabled: true
+  size: 5Gi
+  storageClassName: do-block-storage
+
+# Resources
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+# Ingress configuration
+ingress:
+  enabled: true
+  ingressClassName: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - grafana.todo.example.com
+  tls:
+    - secretName: grafana-tls
+      hosts:
+        - grafana.todo.example.com
+
+# Data sources
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        url: http://prometheus-server.observability.svc.cluster.local
+        access: proxy
+        isDefault: true
+        editable: false
+
+      - name: Loki
+        type: loki
+        url: http://loki.observability.svc.cluster.local:3100
+        access: proxy
+        editable: false
+
+      - name: Jaeger
+        type: jaeger
+        url: http://jaeger-query.observability.svc.cluster.local:16686
+        access: proxy
+        editable: false
+
+# Dashboard providers
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: 'default'
+        orgId: 1
+        folder: ''
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/default
+
+      - name: 'todo-app'
+        orgId: 1
+        folder: 'Todo App'
+        type: file
+        disableDeletion: false
+        editable: true
+        options:
+          path: /var/lib/grafana/dashboards/todo-app
+
+# Sidecar for dashboard loading from configmaps
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    labelValue: "1"
+    folder: /var/lib/grafana/dashboards
+    searchNamespace: ALL
+
+  datasources:
+    enabled: true
+    label: grafana_datasource
+
+# Grafana plugins
+plugins:
+  - grafana-piechart-panel
+  - grafana-clock-panel
+  - grafana-simple-json-datasource
+
+# Grafana configuration
+grafana.ini:
+  server:
+    root_url: https://grafana.todo.example.com
+  auth:
+    disable_login_form: false
+  auth.anonymous:
+    enabled: false
+  security:
+    admin_password: "${GRAFANA_ADMIN_PASSWORD}"
+  users:
+    allow_sign_up: false
+  alerting:
+    enabled: true
+  unified_alerting:
+    enabled: true
+
+# Service configuration
+service:
+  type: ClusterIP
+  port: 80
+
+# Pod annotations for Prometheus scraping
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "3000"

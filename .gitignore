@@ -1,0 +1,39 @@
+"backend/venv-linux/" 
+"frontend/node_modules/" 
+"__pycache__/" 
+".env" 
+
+
+# Python virtual environment
+backend/venv-linux/
+backend/venv/
+env/
+ENV/
+
+# Node modules
+frontend/node_modules/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+
+# Environment variables
+.env
+.env.local
+*.env
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

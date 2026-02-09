@@ -1,0 +1,133 @@
+# NATS JetStream Helm values for Todo App
+
+# Container configuration
+container:
+  image:
+    repository: nats
+    tag: 2.10.10-alpine
+    pullPolicy: IfNotPresent
+
+  env:
+    # Enable JetStream
+    GOMEMLIMIT: 900MiB
+
+# Cluster configuration
+cluster:
+  enabled: true
+  replicas: 3
+  noAdvertise: false
+
+# JetStream configuration
+jetstream:
+  enabled: true
+
+  # In-memory storage (faster, but limited by RAM)
+  memoryStore:
+    enabled: true
+    size: 512Mi
+
+  # File-based storage (persistent)
+  fileStore:
+    enabled: true
+    storageDirectory: /data
+    pvc:
+      enabled: true
+      size: 10Gi
+      storageClassName: do-block-storage  # DigitalOcean block storage
+
+# NATS configuration
+nats:
+  jetstream:
+    enabled: true
+    memStorage: 512Mi
+    fileStorage: 10Gi
+
+  limits:
+    maxConnections: 1000
+    maxControlLine: 4KB
+    maxPayload: 1MB
+    maxPending: 64MB
+    maxSubscriptions: 0  # unlimited
+    writeDeadline: 10s
+    pingInterval: 2m
+    maxPingsOut: 2
+
+  logging:
+    debug: false
+    trace: false
+    logtime: true
+    connectErrorReports: 3600
+    reconnectErrorReports: 5
+
+# Service configuration
+service:
+  enabled: true
+
+  # Main NATS port
+  ports:
+    nats:
+      enabled: true
+      port: 4222
+
+    # Monitoring port
+    monitor:
+      enabled: true
+      port: 8222
+
+    # Cluster port
+    cluster:
+      enabled: true
+      port: 6222
+
+# Monitoring
+natsbox:
+  enabled: true
+
+exporter:
+  enabled: true
+  image: natsio/prometheus-nats-exporter:0.14.0
+  serviceMonitor:
+    enabled: true
+    labels:
+      release: prometheus
+
+# Pod settings
+replicaCount: 3
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "7777"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    cpu: 500m
+    memory: 1Gi
+
+# Persistence
+persistence:
+  enabled: true
+  size: 10Gi
+  storageClass: do-block-storage
+
+# Affinity and anti-affinity
+affinity:
+  podAntiAffinity:
+    preferredDuringSchedulingIgnoredDuringExecution:
+      - weight: 100
+        podAffinityTerm:
+          labelSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values:
+                  - nats
+          topologyKey: kubernetes.io/hostname
+
+# Security
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
